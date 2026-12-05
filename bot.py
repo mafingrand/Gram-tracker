@@ -12,7 +12,7 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]                      # @channel или -100...
 INTERVAL = int(os.getenv("INTERVAL", "120"))         # секунды
 COIN_ID = os.getenv("COIN_ID", "the-open-network")   # id на CoinGecko
-BINANCE_SYMBOL = os.getenv("BINANCE_SYMBOL", "TONUSDT")  # запасной источник
+PAIR = os.getenv("PAIR", "GRAM-USDT")  # пара на биржах (после ребрендинга TON -> GRAM)
 MODE = os.getenv("MODE", "send")                     # send = новое сообщение, edit = редактировать одно
 DECIMALS = int(os.getenv("DECIMALS", "2"))
 
@@ -31,18 +31,38 @@ def price_coingecko():
     return float(r.json()[COIN_ID]["usd"])
 
 
-def price_binance():
+def price_okx():
     r = requests.get(
-        "https://api.binance.com/api/v3/ticker/price",
-        params={"symbol": BINANCE_SYMBOL},
+        "https://www.okx.com/api/v5/market/ticker",
+        params={"instId": PAIR},
         timeout=10,
     )
     r.raise_for_status()
-    return float(r.json()["price"])
+    return float(r.json()["data"][0]["last"])
+
+
+def price_kucoin():
+    r = requests.get(
+        "https://api.kucoin.com/api/v1/market/orderbook/level1",
+        params={"symbol": PAIR},
+        timeout=10,
+    )
+    r.raise_for_status()
+    return float(r.json()["data"]["price"])
+
+
+def price_gateio():
+    r = requests.get(
+        "https://api.gateio.ws/api/v4/spot/tickers",
+        params={"currency_pair": PAIR.replace("-", "_")},
+        timeout=10,
+    )
+    r.raise_for_status()
+    return float(r.json()[0]["last"])
 
 
 def get_price():
-    for source in (price_coingecko, price_binance):
+    for source in (price_okx, price_kucoin, price_gateio, price_coingecko):
         try:
             return source()
         except Exception as e:
