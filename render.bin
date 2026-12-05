@@ -1,0 +1,19 @@
+# Вариант А (платный, $7/мес, самый надёжный): Background Worker
+services:
+  - type: worker
+    name: price-bot
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: CHAT_ID
+        sync: false
+      - key: INTERVAL
+        value: "120"
+      - key: COIN_ID
+        value: the-open-network
+      - key: BINANCE_SYMBOL
+        value: TONUSDT

@@ -1,0 +1,14 @@
+[Unit]
+Description=Price bot for Telegram channel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/gram-price-bot
+ExecStart=/opt/gram-price-bot/venv/bin/python /opt/gram-price-bot/bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
