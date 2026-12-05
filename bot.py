@@ -5,6 +5,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import requests
 from dotenv import load_dotenv
+import inline
 
 load_dotenv()
 
@@ -63,13 +64,31 @@ def price_coingecko():
     return float(r.json()[COIN_ID]["usd"])
 
 
-def get_price_usd():
+def _fetch_price_usd():
     for source in (price_okx, price_kucoin, price_gateio, price_coingecko):
         try:
             return source()
         except Exception as e:
             log.warning("%s не сработал: %s", source.__name__, e)
     raise RuntimeError("Все источники цены недоступны")
+
+
+_price_cache = {"v": None, "t": 0}
+_price_lock = threading.Lock()
+
+
+def get_price_usd():
+    # кэш на 20 сек: inline-запросы отвечают мгновенно, а при сбое источников берётся последняя цена
+    with _price_lock:
+        now = time.time()
+        if _price_cache["v"] is not None and now - _price_cache["t"] < 20:
+            return _price_cache["v"]
+        try:
+            _price_cache.update(v=_fetch_price_usd(), t=now)
+        except Exception:
+            if _price_cache["v"] is None or now - _price_cache["t"] > 900:
+                raise
+        return _price_cache["v"]
 
 
 # ---------- курсы валют к доллару ----------
@@ -156,6 +175,10 @@ def start_health_server():
 
 def main():
     start_health_server()
+    if os.getenv("INLINE", "1") == "1":
+        threading.Thread(
+            target=inline.run, args=(BOT_TOKEN, get_price_usd, get_fiat_rates), daemon=True
+        ).start()
     message_id = None
     last_text = None
     while True:
